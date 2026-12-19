@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: kothaa
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: ADMIN_PASSWORD
+        generateValue: true
+      - key: SECRET
+        generateValue: true
+      - key: ADMIN_PATH
+        value: /admin
+      - key: BAN_BY_IP
+        value: "1"
