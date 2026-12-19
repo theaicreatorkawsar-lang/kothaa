@@ -54,7 +54,7 @@ io.on('connection', s => {
   if (!/^[\w-]{8,64}$/.test(cid)) return s.disconnect(true);
   if (isBanned(cid, ip)) { s.emit('banned'); return s.disconnect(true); }
   const u = { s, cid, ip, me: null, want: null, partner: null, hist: [], last: 0, rep: [] };
-  users.set(s.id, u);
+  users.set(s.id, u); io.emit('online', users.size);
 
   s.on('find', d => {
     if (!d || !G.includes(d.me) || !G.includes(d.want)) return;
@@ -81,7 +81,7 @@ io.on('connection', s => {
     const n = new Set(db.reports.filter(r => r.reported === p.cid && r.status === 'open').map(r => r.reporter));
     if (n.size >= 3) ban(p.cid, p.ip, 'auto: 3 reporters');
   });
-  s.on('disconnect', () => { unpair(u, true); leaveQueue(u); users.delete(s.id); });
+  s.on('disconnect', () => { unpair(u, true); leaveQueue(u); users.delete(s.id); io.emit('online', users.size); });
 });
 
 // ---------- admin API ----------
