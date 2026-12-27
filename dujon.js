@@ -7,7 +7,7 @@ const crypto = require("crypto");
 const express = require("express");
 
 const PIN_SALT = "a6e10eca5279bf98530c19798d5f90d6";
-const PIN_HASH = "7dfcb22a2f76e419d7b0a992f163c5e6e847870060e79d2dc753ddd07911918b0161496cb69101dd73e173b7529faeb54da486d4fdb473c537826be5650c1273";
+const PIN_HASH = "f5f6ecf12f89396c99792407d6afe5af8423fa18d23d001e3b2fab5089d5576cea67758dfe266e36bcd41699060038e55b33b42c808e0565195a0ac4361ffb0a";
 const SECRET = process.env.SECRET || PIN_HASH;
 const ROLES = ["kawsar", "wife"];
 const html = fs.readFileSync(path.join(__dirname, "dujon.html"));
@@ -26,7 +26,7 @@ const attempts = new Map();
 
 function pinOk(pin) {
   if (typeof pin !== "string" || pin.length > 64) return false;
-  const h = crypto.scryptSync(pin, Buffer.from(PIN_SALT, "hex"), 64);
+  const h = crypto.scryptSync(pin, Buffer.from(PIN_SALT, "hex"), 64, { N: 4096, r: 8, p: 1 });
   return crypto.timingSafeEqual(h, Buffer.from(PIN_HASH, "hex"));
 }
 function tokenFor(role) {
