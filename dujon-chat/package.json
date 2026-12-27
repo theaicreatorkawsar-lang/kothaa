@@ -1,0 +1,1 @@
+{"description":"দুজন — private lightweight web chat for two, offline queue, weak-network friendly","engines":{"node":">=18"},"main":"server.js","name":"dujon-chat","scripts":{"start":"node server.js","test":"node test/chat.test.js"},"version":"1.0.0"}

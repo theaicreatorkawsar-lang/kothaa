@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f5132">
+<title>দুজন — আমাদের চ্যাট</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#ece5dd;color:#111}
+#app{max-width:560px;margin:0 auto;height:100dvh;display:flex;flex-direction:column;background:#ece5dd}
+header{background:#0f5132;color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px}
+header .heart{font-size:22px}header h1{font-size:18px;margin:0;line-height:1.1}
+#presence{font-size:12px;opacity:.9}
+#banner{display:none;background:#fff3cd;color:#664d03;padding:8px 12px;font-size:13px;text-align:center}
+#msgs{flex:1;overflow-y:auto;padding:12px 10px}
+.row{display:flex;margin:4px 0}.row.me{justify-content:flex-end}
+.bub{max-width:80%;padding:8px 11px;border-radius:14px;background:#fff;box-shadow:0 1px 1px rgba(0,0,0,.15);white-space:pre-wrap;word-break:break-word;font-size:16px;line-height:1.45}
+.me .bub{background:#d9fdd3;border-bottom-right-radius:4px}.them .bub{border-bottom-left-radius:4px}
+.meta{font-size:11px;color:#667781;text-align:right;margin-top:3px}
+#quick{display:flex;gap:6px;padding:6px 8px;overflow-x:auto;background:#f0f0f0}
+#quick button{flex:0 0 auto;border:1px solid #ccc;background:#fff;border-radius:999px;padding:7px 12px;font-size:14px;cursor:pointer}
+form#send{display:flex;gap:8px;padding:8px;background:#f0f0f0;align-items:flex-end}
+#text{flex:1;border:0;border-radius:22px;padding:12px 16px;font-size:16px;resize:none;max-height:110px;font-family:inherit}
+#sendBtn{width:48px;height:48px;border:0;border-radius:50%;background:#0f5132;color:#fff;font-size:20px;cursor:pointer;flex:0 0 auto}
+#login{position:fixed;inset:0;background:#0f5132;display:flex;align-items:center;justify-content:center;padding:18px;z-index:10}
+.card{background:#fff;border-radius:18px;padding:26px 22px;max-width:380px;width:100%;text-align:center}
+.card h2{margin:6px 0 2px}.card p{color:#555;font-size:14px}
+.role{display:flex;gap:8px;margin:16px 0}
+.role button{flex:1;padding:14px 6px;border-radius:12px;border:2px solid #ddd;background:#fff;font-size:16px;cursor:pointer}
+.role button.sel{border-color:#0f5132;background:#e6f4ec;font-weight:700}
+#pin{width:100%;padding:14px;font-size:20px;text-align:center;letter-spacing:2px;border:2px solid #ddd;border-radius:12px}
+#loginBtn{width:100%;margin-top:14px;padding:15px;border:0;border-radius:12px;background:#0f5132;color:#fff;font-size:17px;font-weight:700;cursor:pointer}
+#loginErr{color:#b00020;font-size:14px;min-height:20px;margin-top:8px}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div id="login">
+  <div class="card">
+    <div style="font-size:40px">💚</div>
+    <h2>দুজন</h2>
+    <p>শুধু তোমাদের দুজনের জন্য।<br>কে ঢুকছো বেছে নাও, তারপর গোপন PIN দাও।</p>
+    <div class="role">
+      <button type="button" id="roleK">👨 কাউসার</button>
+      <button type="button" id="roleW">👩 স্ত্রী</button>
+    </div>
+    <input id="pin" type="password" inputmode="text" autocomplete="off" placeholder="গোপন PIN">
+    <button id="loginBtn">চ্যাটে ঢোকো</button>
+    <div id="loginErr"></div>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <span class="heart">💚</span>
+    <div>
+      <h1 id="title">দুজন</h1>
+      <div id="presence">সংযোগ হচ্ছে…</div>
+    </div>
+  </header>
+  <div id="banner"></div>
+  <div id="msgs"></div>
+  <div id="quick">
+    <button type="button">আমি ভালো আছি ❤️</button>
+    <button type="button">তুমি কেমন আছো?</button>
+    <button type="button">নেট খুব খারাপ, পরে কথা হবে</button>
+    <button type="button">কল দাও 📞</button>
+    <button type="button">বাচ্চারা কেমন আছে?</button>
+  </div>
+  <form id="send">
+    <textarea id="text" rows="1" placeholder="মেসেজ লেখো…"></textarea>
+    <button id="sendBtn" type="submit" aria-label="পাঠাও">➤</button>
+  </form>
+</div>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const store={
+  get(k,d){try{const v=localStorage.getItem("dujon_"+k);return v?JSON.parse(v):d}catch(e){return d}},
+  set(k,v){try{localStorage.setItem("dujon_"+k,JSON.stringify(v))}catch(e){}}
+};
+let role=store.get("role",null), pin=store.get("pin",""), token=null;
+let msgs=store.get("msgs",[]);           // {id,from,text,ts,status}
+let lastSeq=store.get("lastSeq",0);
+let online=false, pollTimer=null, backoff=3000;
+const NAMES={kawsar:"কাউসার",wife:"স্ত্রী"};
+
+function pickRole(r){role=r;$("roleK").classList.toggle("sel",r==="kawsar");$("roleW").classList.toggle("sel",r==="wife")}
+$("roleK").onclick=()=>pickRole("kawsar");
+$("roleW").onclick=()=>pickRole("wife");
+if(role)pickRole(role);
+if(pin)$("pin").value=pin;
+
+async function api(path,body){
+  const r=await fetch(path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},body:body?JSON.stringify(body):undefined});
+  if(r.status===401){token=null;throw new Error("auth")}
+  if(!r.ok)throw new Error("http "+r.status);
+  return r.json();
+}
+async function login(){
+  const d=await api("/api/login",{role,pin});
+  token=d.token;return d;
+}
+$("loginBtn").onclick=async()=>{
+  pin=$("pin").value.trim();
+  if(!role){$("loginErr").textContent="আগে বেছে নাও তুমি কে";return}
+  if(!pin){$("loginErr").textContent="PIN দাও";return}
+  $("loginBtn").disabled=true;$("loginErr").textContent="ঢুকছি… নেট ধীর হলে একটু সময় লাগতে পারে";
+  try{await login();store.set("role",role);store.set("pin",pin);enter()}
+  catch(e){$("loginErr").textContent=e.message==="auth"?"PIN ভুল হয়েছে":"নেট পাচ্ছি না — আবার চেষ্টা করো"}
+  $("loginBtn").disabled=false;
+};
+function enter(){
+  $("login").classList.add("hidden");$("app").classList.remove("hidden");
+  $("title").textContent=role==="kawsar"?"স্ত্রী 💚":"কাউসার 💚";
+  render();flushOutbox();poll();
+}
+function save(){store.set("msgs",msgs.slice(-300));store.set("lastSeq",lastSeq)}
+function fmt(ts){const d=new Date(ts);return d.toLocaleTimeString("bn-BD",{hour:"numeric",minute:"2-digit"})}
+function statusText(m){
+  if(m.from!==role)return "";
+  return m.status==="seen"?" ✓✓ পেয়েছে":m.status==="sent"?" ✓ পৌঁছেছে":" ⏳ জমা আছে";
+}
+function render(){
+  const box=$("msgs");const nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<160;
+  box.innerHTML="";
+  for(const m of msgs){
+    const row=document.createElement("div");row.className="row "+(m.from===role?"me":"them");
+    const bub=document.createElement("div");bub.className="bub";
+    const t=document.createElement("div");t.textContent=m.text;bub.appendChild(t);
+    const meta=document.createElement("div");meta.className="meta";meta.textContent=fmt(m.ts)+statusText(m);bub.appendChild(meta);
+    row.appendChild(bub);box.appendChild(row);
+  }
+  if(nearBottom)box.scrollTop=box.scrollHeight;
+  updateBanner();
+}
+function updateBanner(){
+  const pending=msgs.filter(m=>m.from===role&&m.status==="queued").length;
+  const b=$("banner");
+  if(!online){b.style.display="block";b.textContent="📴 নেট নাই — মেসেজ লিখে রাখো, নেট এলেই নিজে নিজে চলে যাবে"+(pending?" ("+pending+"টা জমা আছে)":"")}
+  else if(pending){b.style.display="block";b.textContent="⏳ "+pending+"টা মেসেজ পাঠানো হচ্ছে…"}
+  else b.style.display="none";
+}
+function queueMessage(text){
+  text=text.trim();if(!text)return;
+  const m={id:Date.now().toString(36)+Math.random().toString(36).slice(2,9),from:role,text,ts:Date.now(),status:"queued"};
+  msgs.push(m);save();render();flushOutbox();
+}
+$("send").onsubmit=e=>{e.preventDefault();queueMessage($("text").value);$("text").value="";$("text").style.height="auto"};
+$("text").addEventListener("input",e=>{e.target.style.height="auto";e.target.style.height=Math.min(e.target.scrollHeight,110)+"px"});
+document.querySelectorAll("#quick button").forEach(b=>b.onclick=()=>queueMessage(b.textContent));
+
+let flushing=false;
+async function flushOutbox(){
+  if(flushing||!token)return;flushing=true;
+  try{
+    for(const m of msgs.filter(x=>x.from===role&&x.status==="queued")){
+      const d=await api("/api/send",{id:m.id,text:m.text,ts:m.ts});
+      m.status="sent";m.seq=d.seq;if(d.seq>lastSeq)lastSeq=d.seq;
+      online=true;save();render();
+    }
+  }catch(e){online=false;if(e.message==="auth")relogin()}
+  flushing=false;updateBanner();
+}
+async function relogin(){try{await login();flushOutbox()}catch(e){online=false;updateBanner()}}
+async function poll(){
+  clearTimeout(pollTimer);
+  try{
+    if(!token)await login();
+    const seenIds=msgs.filter(m=>m.from!==role&&m.seq).map(m=>m.id).slice(-50);
+    const d=await api("/api/poll?since="+lastSeq+"&ack="+encodeURIComponent(seenIds.join(",")));
+    online=true;backoff=3000;
+    let changed=false;
+    for(const sm of d.messages){
+      if(sm.seq>lastSeq)lastSeq=sm.seq;
+      const local=msgs.find(m=>m.id===sm.id);
+      if(local){if(local.status==="queued"){local.status="sent";changed=true}local.seq=sm.seq}
+      else{msgs.push({id:sm.id,from:sm.from,text:sm.text,ts:sm.ts,seq:sm.seq,status:"sent"});changed=true}
+    }
+    for(const id of d.seen||[]){
+      const local=msgs.find(m=>m.id===id);
+      if(local&&local.status!=="seen"){local.status="seen";changed=true}
+    }
+    msgs.sort((a,b)=>a.ts-b.ts);
+    const other=role==="kawsar"?"wife":"kawsar";
+    const last=d.presence&&d.presence[other];
+    $("presence").textContent=last&&(Date.now()-last<15000)?"🟢 এখন অনলাইনে আছে":last?"শেষ অনলাইন: "+new Date(last).toLocaleString("bn-BD",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}):"এখনো ঢোকেনি";
+    if(changed){save();render()}else updateBanner();
+    flushOutbox();
+  }catch(e){
+    online=false;updateBanner();
+    $("presence").textContent="📴 নেট নাই — আবার চেষ্টা করছি…";
+    backoff=Math.min(backoff*1.6,30000);
+  }
+  pollTimer=setTimeout(poll,document.hidden?15000:(online?3000:backoff));
+}
+window.addEventListener("online",()=>{backoff=3000;poll()});
+window.addEventListener("offline",()=>{online=false;updateBanner()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll()});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
+// আগে লগইন করা থাকলে সরাসরি ঢুকে যাও (নেট না থাকলেও পুরনো চ্যাট দেখা যাবে)
+if(role&&pin){enter()}
+</script>
+</body>
+</html>
