@@ -7,6 +7,7 @@ const PASS = process.env.ADMIN_PASSWORD, SECRET = process.env.SECRET || crypto.r
 if (!PASS) { console.error('ADMIN_PASSWORD is required (see .env.example)'); process.exit(1); }
 
 const app = express(); app.set('trust proxy', 1);
+require('./dujon')(app); // দুজন — প্রাইভেট চ্যাট /dujon পথে
 const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 4e3 });
 
